@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Watlow Resilience Dashboard – MexFer Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0f1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a2234;
+            --border-color: #2d3a52;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+        }
+        
+        * { font-family: 'IBM Plex Sans', sans-serif; }
+        h1, h2, h3, h4, .display-font { font-family: 'Space Grotesk', sans-serif; }
+        body { background: var(--bg-primary); color: var(--text-primary); margin: 0; }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+        
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+            width: 100%;
+        }
+        
+        input[type="range"]::-webkit-slider-track {
+            background: #2d3a52;
+            height: 4px;
+            border-radius: 2px;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #06b6d4;
+            margin-top: -5px;
+        }
+        
+        input[type="range"]::-moz-range-track {
+            background: #2d3a52;
+            height: 4px;
+            border-radius: 2px;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #06b6d4;
+            border: none;
+        }
+        
+        select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.5rem center;
+            background-size: 1rem;
+            padding-right: 2rem;
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .animate-in { animation: fadeInUp 0.4s ease-out forwards; }
+        .delay-1 { animation-delay: 0.1s; opacity: 0; }
+        .delay-2 { animation-delay: 0.2s; opacity: 0; }
+        .delay-3 { animation-delay: 0.3s; opacity: 0; }
+        
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.4); }
+            50% { box-shadow: 0 0 0 4px rgba(6, 182, 212, 0); }
+        }
+        
+        .pulse-critical { animation: pulse-glow 2s ease-in-out infinite; }
+        
+        @media (prefers-reduced-motion: reduce) {
+            .animate-in, .pulse-critical { animation: none; opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useMemo, useCallback, useEffect } = React;
+        
+        // ==================== DATA ====================
+        const SCENARIOS = {
+            base: {
+                name: "Base Case",
+                demandGrowth: 1.0,
+                demandVolatility: "medium",
+                productMixComplexity: "medium",
+                workforceAvailability: 88,
+                trainedWorkforce: 72,
+                crossTrainedBackup: 41,
+                overtimeIntensity: "medium",
+                newHiresRampUp: 18,
+                materialReadiness: 79,
+                supplierConcentration: "high",
+                leadTimePressure: "medium",
+                inventoryBuffer: 9,
+                machineAvailability: 86,
+                maintenanceBacklog: 140,
+                sparePartsReadiness: 63,
+                erpNetworkAvailability: 95,
+                utilityStability: 91,
+                cyberPhysicalReadiness: 74,
+                qualityStability: 82,
+                designAccuracy: 84,
+                changeControlMaturity: 68,
+                supplierDisruption: false,
+                networkOutage: false,
+                utilityMicrocuts: false,
+                qualityEscape: false,
+                acceleratedHiring: false,
+                customsDisruption: false
+            },
+            controlled2x: {
+                name: "Controlled 2x Growth",
+                demandGrowth: 2.0,
+                demandVolatility: "medium",
+                productMixComplexity: "high",
+                workforceAvailability: 85,
+                trainedWorkforce: 78,
+                crossTrainedBackup: 52,
+                overtimeIntensity: "medium",
+                newHiresRampUp: 25,
+                materialReadiness: 85,
+                supplierConcentration: "medium",
+                leadTimePressure: "medium",
+                inventoryBuffer: 12,
+                machineAvailability: 88,
+                maintenanceBacklog: 100,
+                sparePartsReadiness: 72,
+                erpNetworkAvailability: 96,
+                utilityStability: 93,
+                cyberPhysicalReadiness: 78,
+                qualityStability: 80,
+                designAccuracy: 86,
+                changeControlMaturity: 75,
+                supplierDisruption: false,
+                networkOutage: false,
+                utilityMicrocuts: false,
+                qualityEscape: false,
+                acceleratedHiring: false,
+                customsDisruption: false
+            },
+            forced2x: {
+                name: "Forced 2x Growth",
+                demandGrowth: 2.0,
+                demandVolatility: "high",
+                productMixComplexity: "high",
+                workforceAvailability: 82,
+                trainedWorkforce: 68,
+                crossTrainedBackup: 35,
+                overtimeIntensity: "high",
+                newHiresRampUp: 32,
+                materialReadiness: 72,
+                supplierConcentration: "high",
+                leadTimePressure: "high",
+                inventoryBuffer: 7,
+                machineAvailability: 82,
+                maintenanceBacklog: 180,
+                sparePartsReadiness: 58,
+                erpNetworkAvailability: 93,
+                utilityStability: 88,
+                cyberPhysicalReadiness: 70,
+                qualityStability: 75,
+                designAccuracy: 80,
+                changeControlMaturity: 62,
+                supplierDisruption: false,
+                networkOutage: false,
+                utilityMicrocuts: false,
+                qualityEscape: false,
+                acceleratedHiring: true,
+                customsDisruption: false
+            },
+            controlled5x: {
+                name: "Controlled 5x Growth",
+                demandGrowth: 5.0,
+                demandVolatility: "medium",
+                productMixComplexity: "high",
+                workforceAvailability: 92,
+                trainedWorkforce: 88,
+                crossTrainedBackup: 75,
+                overtimeIntensity: "medium",
+                newHiresRampUp: 45,
+                materialReadiness: 92,
+                supplierConcentration: "low",
+                leadTimePressure: "low",
+                inventoryBuffer: 18,
+                machineAvailability: 94,
+                maintenanceBacklog: 45,
+                sparePartsReadiness: 88,
+                erpNetworkAvailability: 98,
+                utilityStability: 97,
+                cyberPhysicalReadiness: 90,
+                qualityStability: 90,
+                designAccuracy: 94,
+                changeControlMaturity: 88,
+                supplierDisruption: false,
+                networkOutage: false,
+                utilityMicrocuts: false,
+                qualityEscape: false,
+                acceleratedHiring: false,
+                customsDisruption: false
+            },
+            forced5x: {
+                name: "Forced 5x Growth",
+                demandGrowth: 5.0,
+                demandVolatility: "high",
+                productMixComplexity: "high",
+                workforceAvailability: 79,
+                trainedWorkforce: 61,
+                crossTrainedBackup: 28,
+                overtimeIntensity: "high",
+                newHiresRampUp: 48,
+                materialReadiness: 66,
+                supplierConcentration: "high",
+                leadTimePressure: "high",
+                inventoryBuffer: 5,
+                machineAvailability: 78,
+                maintenanceBacklog: 220,
+                sparePartsReadiness: 49,
+                erpNetworkAvailability: 91,
+                utilityStability: 87,
+                cyberPhysicalReadiness: 65,
+                qualityStability: 70,
+                designAccuracy: 75,
+                changeControlMaturity: 54,
+                supplierDisruption: false,
+                networkOutage: false,
+                utilityMicrocuts: true,
+                qualityEscape: false,
+                acceleratedHiring: true,
+                customsDisruption: false
+            },
+            blackSwan: {
+                name: "Black Swan Collision",
+                demandGrowth: 3.0,
+                demandVolatility: "high",
+                productMixComplexity: "high",
+                workforceAvailability: 75,
+                trainedWorkforce: 58,
+                crossTrainedBackup: 30,
+                overtimeIntensity: "high",
+                newHiresRampUp: 40,
+                materialReadiness: 60,
+                supplierConcentration: "high",
+                leadTimePressure: "high",
+                inventoryBuffer: 4,
+                machineAvailability: 74,
+                maintenanceBacklog: 250,
+                sparePartsReadiness: 42,
+                erpNetworkAvailability: 88,
+                utilityStability: 82,
+                cyberPhysicalReadiness: 58,
+                qualityStability: 65,
+                designAccuracy: 70,
+                changeControlMaturity: 48,
+                supplierDisruption: true,
+                networkOutage: true,
+                utilityMicrocuts: true,
+                qualityEscape: true,
+                acceleratedHiring: true,
+                customsDisruption: true
+            }
+        };
+
+        const RISKS_DATA = [
+            { id: 1, level: "Strategic", name: "Supplier single-point dependency", severity: "Critical", urgency: "High", exposure2x: "High", exposure5x: "Critical", action: "Diversify critical suppliers" },
+            { id: 2, level: "Strategic", name: "Utility instability under growth", severity: "High", urgency: "Medium", exposure2x: "Medium", exposure5x: "Critical", action: "Install backup power" },
+            { id: 3, level: "Strategic", name: "ERP/network dependency", severity: "High", urgency: "High", exposure2x: "High", exposure5x: "Critical", action: "Implement redundancy" },
+            { id: 4, level: "Strategic", name: "Workforce scaling limits", severity: "Critical", urgency: "High", exposure2x: "High", exposure5x: "Critical", action: "Expand training capacity" },
+            { id: 5, level: "Managerial", name: "Incomplete treatment closure", severity: "Medium", urgency: "Medium", exposure2x: "Medium", exposure5x: "High", action: "Assign dedicated resources" },
+            { id: 6, level: "Managerial", name: "Weak backup coverage", severity: "High", urgency: "High", exposure2x: "High", exposure5x: "Critical", action: "Cross-training program" },
+            { id: 7, level: "Managerial", name: "Material misalignment", severity: "Medium", urgency: "Medium", exposure2x: "High", exposure5x: "Critical", action: "Improve S&OP integration" },
+            { id: 8, level: "Managerial", name: "Maintenance backlog", severity: "High", urgency: "Medium", exposure2x: "High", exposure5x: "Critical", action: "Prioritize critical PM" },
+            { id: 9, level: "Operational", name: "Personnel without certification", severity: "Medium", urgency: "High", exposure2x: "High", exposure5x: "High", action: "Enforce checkpoints" },
+            { id: 10, level: "Operational", name: "Material out-of-spec", severity: "Medium", urgency: "Medium", exposure2x: "Medium", exposure5x: "High", action: "Strengthen inspection" },
+            { id: 11, level: "Operational", name: "FIFO discipline loss", severity: "Low", urgency: "Low", exposure2x: "Medium", exposure5x: "High", action: "Visual management" },
+            { id: 12, level: "Operational", name: "Spare parts unavailability", severity: "High", urgency: "High", exposure2x: "High", exposure5x: "Critical", action: "Critical spares expansion" }
+        ];
+
+        const CONDITIONS_DATA = [
+            { condition: "Trained workforce coverage", current: 72, required2x: 85, required5x: 94, unit: "%" },
+            { condition: "Backup role coverage", current: 41, required2x: 65, required5x: 85, unit: "%" },
+            { condition: "Material readiness", current: 79, required2x: 90, required5x: 96, unit: "%" },
+            { condition: "Spare parts readiness", current: 63, required2x: 82, required5x: 92, unit: "%" },
+            { condition: "Utility stability", current: 91, required2x: 95, required5x: 98, unit: "%" },
+            { condition: "ERP/network uptime", current: 95, required2x: 97, required5x: 99, unit: "%" },
+            { condition: "Change control maturity", current: 68, required2x: 82, required5x: 93, unit: "%" },
+            { condition: "Supplier diversification", current: 39, required2x: 60, required5x: 80, unit: "%" },
+            { condition: "Maintenance backlog", current: 140, required2x: 80, required5x: 30, unit: "h", inverse: true }
+        ];
+
+        const TRIGGERS = [
+            { name: "Trained workforce below 75%", threshold: 75, variable: "trainedWorkforce", inverse: false },
+            { name: "Material readiness below 80%", threshold: 80, variable: "materialReadiness", inverse: false },
+            { name: "Utility stability below 92%", threshold: 92, variable: "utilityStability", inverse: false },
+            { name: "Maintenance backlog above 120h", threshold: 120, variable: "maintenanceBacklog", inverse: true },
+            { name: "Spare parts readiness below 70%", threshold: 70, variable: "sparePartsReadiness", inverse: false },
+            { name: "ERP/network availability below 96%", threshold: 96, variable: "erpNetworkAvailability", inverse: false },
+            { name: "Overtime sustained at high", threshold: "high", variable: "overtimeIntensity", inverse: false },
+            { name: "New hires ramp-up above 25", threshold: 25, variable: "newHiresRampUp", inverse: true }
+        ];
+
+        const BLACK_SWANS = [
+            { name: "Supplier disruption + design change collision", rarity: "Low", impact: "Extreme", baseExp: "Low", exp2x: "Medium", exp5x: "Critical" },
+            { name: "Utility microcuts during ramp-up", rarity: "Medium", impact: "High", baseExp: "Medium", exp2x: "High", exp5x: "Critical" },
+            { name: "Network outage during high-mix production", rarity: "Low", impact: "High", baseExp: "Low", exp2x: "Medium", exp5x: "High" },
+            { name: "Quality escape after accelerated hiring", rarity: "Medium", impact: "Extreme", baseExp: "Medium", exp2x: "High", exp5x: "Critical" },
+            { name: "Customs delay during critical shipment", rarity: "Medium", impact: "High", baseExp: "Medium", exp2x: "High", exp5x: "High" },
+            { name: "Overtime fatigue + backlog + variability", rarity: "Low", impact: "Extreme", baseExp: "Low", exp2x: "High", exp5x: "Critical" }
+        ];
+
+        // ==================== CALCULATION ENGINE ====================
+        function calculateMetrics(vars) {
+            const growthFactor = Math.pow(vars.demandGrowth, 1.2);
+            
+            let peopleScore = (
+                vars.workforceAvailability * 0.25 +
+                vars.trainedWorkforce * 0.35 +
+                vars.crossTrainedBackup * 0.25 +
+                (100 - (vars.overtimeIntensity === "high" ? 30 : vars.overtimeIntensity === "medium" ? 15 : 0)) * 0.15
+            );
+            
+            let materialScore = (
+                vars.materialReadiness * 0.4 +
+                (vars.supplierConcentration === "low" ? 95 : vars.supplierConcentration === "medium" ? 75 : 55) * 0.25 +
+                (vars.leadTimePressure === "low" ? 90 : vars.leadTimePressure === "medium" ? 70 : 50) * 0.2 +
+                Math.min(vars.inventoryBuffer * 5, 100) * 0.15
+            );
+            
+            let equipmentScore = (
+                vars.machineAvailability * 0.4 +
+                Math.max(0, 100 - vars.maintenanceBacklog / 3) * 0.35 +
+                vars.sparePartsReadiness * 0.25
+            );
+            
+            let itotScore = (
+                vars.erpNetworkAvailability * 0.4 +
+                vars.cyberPhysicalReadiness * 0.35 +
+                vars.utilityStability * 0.25
+            );
+            
+            let qualityScore = (
+                vars.qualityStability * 0.4 +
+                vars.designAccuracy * 0.35 +
+                vars.changeControlMaturity * 0.25
+            );
+            
+            const pressureFactor = 1 - (growthFactor - 1) * 0.12;
+            
+            let eventPenalty = 0;
+            if (vars.supplierDisruption) eventPenalty += 15;
+            if (vars.networkOutage) eventPenalty += 12;
+            if (vars.utilityMicrocuts) eventPenalty += 8;
+            if (vars.qualityEscape) eventPenalty += 18;
+            if (vars.acceleratedHiring) eventPenalty += 10;
+            if (vars.customsDisruption) eventPenalty += 7;
+            
+            const volatilityFactor = vars.demandVolatility === "high" ? 0.92 : vars.demandVolatility === "medium" ? 0.97 : 1;
+            
+            const resilienceBase = (peopleScore + materialScore + equipmentScore + itotScore + qualityScore) / 5;
+            const operationalResilience = Math.max(0, Math.min(100, resilienceBase * pressureFactor * volatilityFactor - eventPenalty));
+            
+            const tensionBase = Math.max(0, 25 - (operationalResilience - 50) * 0.5) + (growthFactor - 1) * 15;
+            const degradedBase = Math.max(0, 15 - (operationalResilience - 60) * 0.6) + (growthFactor - 1) * 12;
+            const interruptedBase = Math.max(0, 5 - (operationalResilience - 70) * 0.4) + (growthFactor - 1) * 8 + eventPenalty * 0.3;
+            
+            const recoveringProb = Math.max(2, 4 + eventPenalty * 0.1);
+            const interruptedProb = Math.min(25, Math.max(0, interruptedBase));
+            const degradedProb = Math.min(40, Math.max(0, degradedBase));
+            const tensionedProb = Math.min(50, Math.max(0, tensionBase));
+            const normalProb = Math.max(0, 100 - tensionedProb - degradedProb - interruptedProb - recoveringProb);
+            
+            const growthReadiness = Math.max(0, Math.min(100, 
+                (peopleScore * 0.25 + materialScore * 0.25 + equipmentScore * 0.2 + itotScore * 0.15 + qualityScore * 0.15) / growthFactor
+            ));
+            
+            const recoveryTime = Math.max(0.5, 2.5 + (100 - operationalResilience) * 0.05 + growthFactor * 0.8 + eventPenalty * 0.1);
+            
+            const blackSwanScore = (100 - operationalResilience) * 0.5 + eventPenalty + (growthFactor - 1) * 20;
+            const blackSwanExposure = blackSwanScore < 25 ? "Low" : blackSwanScore < 50 ? "Medium" : blackSwanScore < 75 ? "High" : "Critical";
+            
+            let executivePosture;
+            if (operationalResilience >= 75) executivePosture = "Resilient";
+            else if (operationalResilience >= 60) executivePosture = "Manageable";
+            else if (operationalResilience >= 45) executivePosture = "Fragile";
+            else if (operationalResilience >= 30) executivePosture = "Vulnerable";
+            else executivePosture = "Critical";
+            
+            return {
+                operationalResilience: Math.round(operationalResilience),
+                tensionedProb: Math.round(tensionedProb),
+                degradedProb: Math.round(degradedProb),
+                interruptedProb: Math.round(interruptedProb),
+                normalProb: Math.round(normalProb),
+                recoveringProb: Math.round(recoveringProb),
+                growthReadiness: Math.round(growthReadiness),
+                recoveryTime: Math.round(recoveryTime * 10) / 10,
+                blackSwanExposure,
+                executivePosture,
+                peopleScore: Math.round(peopleScore),
+                materialScore: Math.round(materialScore),
+                equipmentScore: Math.round(equipmentScore),
+                itotScore: Math.round(itotScore),
+                qualityScore: Math.round(qualityScore)
+            };
+        }
+
+        function generatePushCurve(vars) {
+            const data = [];
+            for (let x = 1; x <= 5.5; x += 0.25) {
+                const tempVars = { ...vars, demandGrowth: x };
+                const m = calculateMetrics(tempVars);
+                data.push({
+                    growth: x.toFixed(2),
+                    resilience: m.operationalResilience
+                });
+            }
+            return data;
+        }
+
+        // ==================== COMPONENTS ====================
+        function StatusDot({ status, size }) {
+            size = size || "md";
+            const colors = {
+                green: "#10b981",
+                amber: "#f59e0b",
+                red: "#ef4444",
+                critical: "#dc2626"
+            };
+            const colorKey = (status === "Low" || status === "Resilient") ? "green" : 
+                            (status === "Medium" || status === "Manageable") ? "amber" :
+                            (status === "High" || status === "Fragile") ? "red" : "critical";
+            const sizeClass = size === "sm" ? "w-2 h-2" : size === "lg" ? "w-4 h-4" : "w-3 h-3";
+            const isCritical = status === "Critical" || status === "Vulnerable";
+            return (
+                <span 
+                    className={"inline-block rounded-full " + sizeClass + (isCritical ? " pulse-critical" : "")}
+                    style={{ backgroundColor: colors[colorKey] }}
+                />
+            );
+        }
+
+        function KPICard(props) {
+            return (
+                <div className="bg-[#1a2234] rounded-xl p-4 border border-[#2d3a52] hover:border-[#3b82f6] transition-all animate-in">
+                    <div className="flex items-start justify-between mb-2">
+                        <span className="text-xs text-slate-400 uppercase tracking-wider">{props.title}</span>
+                        <StatusDot status={props.status} />
+                    </div>
+                    <div className="flex items-baseline gap-1">
+                        <span className="text-2xl font-bold text-white display-font">{props.value}</span>
+                        {props.unit && <span className="text-sm text-slate-400">{props.unit}</span>}
+                    </div>
+                    {props.subtitle && <div className="text-xs text-slate-500 mt-2">{props.subtitle}</div>}
+                </div>
+            );
+        }
+
+        function SliderControl(props) {
+            return (
+                <div className="mb-4">
+                    <div className="flex justify-between text-xs mb-1">
+                        <span className="text-slate-400">{props.label}</span>
+                        <span className="text-cyan-400 font-medium">{props.value}{props.unit}</span>
+                    </div>
+                    <input
+                        type="range"
+                        min={props.min}
+                        max={props.max}
+                        step={props.step}
+                        value={props.value}
+                        onChange={function(e) { props.onChange(parseFloat(e.target.value)); }}
+                    />
+                </div>
+            );
+        }
+
+        function SelectControl(props) {
+            return (
+                <div className="mb-4">
+                    <label className="text-xs text-slate-400 block mb-1">{props.label}</label>
+                    <select
+                        value={props.value}
+                        onChange={function(e) { props.onChange(e.target.value); }}
+                        className="w-full bg-[#111827] border border-[#2d3a52] rounded-lg px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none appearance-none cursor-pointer"
+                    >
+                        {props.options.map(function(opt) {
+                            return <option key={opt} value={opt}>{opt.charAt(0).toUpperCase() + opt.slice(1)}</option>;
+                        })}
+                    </select>
+                </div>
+            );
+        }
+
+        function ToggleControl(props) {
+            return (
+                <div className="flex items-center justify-between mb-3 py-2 border-b border-[#1e293b]">
+                    <span className="text-xs text-slate-400">{props.label}</span>
+                    <button
+                        onClick={function() { props.onChange(!props.value); }}
+                        className={"relative w-10 h-5 rounded-full transition-colors cursor-pointer " + (props.value ? "bg-amber-500" : "bg-[#2d3a52]")}
+                        role="switch"
+                        aria-checked={props.value}
+                    >
+                        <span 
+                            className={"absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform " + (props.value ? "translate-x-5" : "")}
+                        />
+                    </button>
+                </div>
+            );
+        }
+
+        function StateBar(props) {
+            const width = Math.max(2, (props.prob / 100) * 100);
+            return (
+                <div className="mb-3">
+                    <div className="flex justify-between text-xs mb-1">
+                        <span className="text-slate-400">{props.label}</span>
+                        <span className="font-medium" style={{ color: props.color }}>{props.prob}%</span>
+                    </div>
+                    <div className="h-2 bg-[#1e293b] rounded-full overflow-hidden">
+                        <div 
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: width + "%", backgroundColor: props.color }}
+                        />
+                    </div>
+                </div>
+            );
+        }
+
+        function ContinuityNode(props) {
+            const status = props.score >= 80 ? "green" : props.score >= 60 ? "amber" : "red";
+            const bgColor = status === "green" ? "bg-emerald-950/30 border-emerald-800/50" :
+                           status === "amber" ? "bg-amber-950/30 border-amber-800/50" :
+                           "bg-red-950/30 border-red-800/50";
+            return (
+                <div className="flex-1 relative">
+                    <div className={"p-3 rounded-lg border transition-all " + bgColor}>
+                        <div className="text-xs text-slate-400 mb-1">{props.name}</div>
+                        <div className="text-xl font-bold display-font">{props.score}</div>
+                        <div className="text-xs text-slate-500 mt-1 truncate">{props.risk}</div>
+                    </div>
+                    {props.index < 5 && (
+                        <div className="absolute top-1/2 -right-2 transform -translate-y-1/2 text-slate-600 z-10">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                <path d="M6 4l4 4-4 4V4z"/>
+                            </svg>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function TriggerRow(props) {
+            return (
+                <div className={"flex items-center gap-3 py-2 px-3 rounded-lg transition-all " + (props.isTriggered ? "bg-red-950/30 border border-red-900/50" : "bg-[#1a2234]")}>
+                    <StatusDot status={props.isTriggered ? "Critical" : "Low"} size="sm" />
+                    <span className={"text-xs " + (props.isTriggered ? "text-red-300" : "text-slate-400")}>{props.trigger.name}</span>
+                    {props.isTriggered && <span className="text-xs text-red-400 ml-auto font-medium">TRIGGERED</span>}
+                </div>
+            );
+        }
+
+        function BlackSwanCard(props) {
+            const exposure = props.growth >= 5 ? props.scenario.exp5x : props.growth >= 2 ? props.scenario.exp2x : props.scenario.baseExp;
+            return (
+                <div className="bg-[#1a2234] rounded-lg p-3 border border-[#2d3a52] hover:border-amber-500/50 transition-all">
+                    <div className="text-xs text-slate-300 mb-2">{props.scenario.name}</div>
+                    <div className="flex gap-4 text-xs">
+                        <div>
+                            <span className="text-slate-500">Rarity:</span>
+                            <span className="ml-1 text-slate-300">{props.scenario.rarity}</span>
+                        </div>
+                        <div>
+                            <span className="text-slate-500">Impact:</span>
+                            <span className="ml-1 text-red-400">{props.scenario.impact}</span>
+                        </div>
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
+                        <span className="text-xs text-slate-500">Exposure:</span>
+                        <StatusDot status={exposure} size="sm" />
+                        <span className="text-xs text-white">{exposure}</span>
+                    </div>
+                </div>
+            );
+        }
+
+        function RadarChart(props) {
+            const centerX = 150;
+            const centerY = 130;
+            const radius = 90;
+            const angleStep = (2 * Math.PI) / props.data.length;
+            
+            const points = props.data.map(function(d, i) {
+                const angle = angleStep * i - Math.PI / 2;
+                const r = (d.value / 100) * radius;
+                return {
+                    x: centerX + r * Math.cos(angle),
+                    y: centerY + r * Math.sin(angle),
+                    label: d.dimension,
+                    value: d.value
+                };
+            });
+            
+            const pathD = points.map(function(p, i) {
+                return (i === 0 ? "M" : "L") + p.x + "," + p.y;
+            }).join(" ") + " Z";
+            
+            const gridLevels = [25, 50, 75, 100];
+            
+            return (
+                <svg width="300" height="260" viewBox="0 0 300 260">
+                    {/* Grid circles */}
+                    {gridLevels.map(function(level) {
+                        const r = (level / 100) * radius;
+                        return (
+                            <circle 
+                                key={level}
+                                cx={centerX}
+                                cy={centerY}
+                                r={r}
+                                fill="none"
+                                stroke="#2d3a52"
+                                strokeWidth="1"
+                            />
+                        );
+                    })}
+                    
+                    {/* Axis lines */}
+                    {props.data.map(function(d, i) {
+                        const angle = angleStep * i - Math.PI / 2;
+                        const x = centerX + radius * Math.cos(angle);
+                        const y = centerY + radius * Math.sin(angle);
+                        return (
+                            <line
+                                key={i}
+                                x1={centerX}
+                                y1={centerY}
+                                x2={x}
+                                y2={y}
+                                stroke="#2d3a52"
+                                strokeWidth="1"
+                            />
+                        );
+                    })}
+                    
+                    {/* Data polygon */}
+                    <path
+                        d={pathD}
+                        fill="rgba(6, 182, 212, 0.25)"
+                        stroke="#06b6d4"
+                        strokeWidth="2"
+                    />
+                    
+                    {/* Data points */}
+                    {points.map(function(p, i) {
+                        return (
+                            <circle
+                                key={i}
+                                cx={p.x}
+                                cy={p.y}
+                                r="4"
+                                fill="#06b6d4"
+                            />
+                        );
+                    })}
+                    
+                    {/* Labels */}
+                    {props.data.map(function(d, i) {
+                        const angle = angleStep * i - Math.PI / 2;
+                        const labelR = radius + 20;
+                        const x = centerX + labelR * Math.cos(angle);
+                        const y = centerY + labelR * Math.sin(angle);
+                        const anchor = Math.abs(angle) < 0.1 || Math.abs(angle - Math.PI) < 0.1 ? "middle" :
+                                      angle > 0 && angle < Math.PI ? "start" : "end";
+                        return (
+                            <text
+                                key={i}
+                                x={x}
+                                y={y}
+                                textAnchor={anchor}
+                                fill="#94a3b8"
+                                fontSize="11"
+                            >
+                                {d.dimension}
+                            </text>
+                        );
+                    })}
+                </svg>
+            );
+        }
+
+        function PushChart(props) {
+            const width = 700;
+            const height = 280;
+            const padding = { top: 20, right: 30, bottom: 40, left: 50 };
+            const chartWidth = width - padding.left - padding.right;
+            const chartHeight = height - padding.top - padding.bottom;
+            
+            const xScale = function(v) { return padding.left + ((parseFloat(v) - 1) / 4.5) * chartWidth; };
+            const yScale = function(v) { return padding.top + ((100 - v) / 100) * chartHeight; };
+            
+            const areaPath = props.data.map(function(d, i) {
+                const x = xScale(d.growth);
+                const y = yScale(d.resilience);
+                if (i === 0) return "M " + x + " " + y;
+                return " L " + x + " " + y;
+            }).join("") + " L " + xScale(5.5) + " " + yScale(0) + " L " + xScale(1) + " " + yScale(0) + " Z";
+            
+            const linePath = props.data.map(function(d, i) {
+                const x = xScale(d.growth);
+                const y = yScale(d.resilience);
+                if (i === 0) return "M " + x + " " + y;
+                return " L " + x + " " + y;
+            }).join("");
+            
+            const currentX = xScale(props.currentGrowth);
+            
+            return (
+                <svg width="100%" height={height} viewBox={"0 0 " + width + " " + height} preserveAspectRatio="xMidYMid meet">
+                    {/* Zone backgrounds */}
+                    <rect x={padding.left} y={padding.top} width={chartWidth} height={chartHeight * 0.3} fill="rgba(16, 185, 129, 0.1)"/>
+                    <rect x={padding.left} y={padding.top + chartHeight * 0.3} width={chartWidth} height={chartHeight * 0.2} fill="rgba(245, 158, 11, 0.1)"/>
+                    <rect x={padding.left} y={padding.top + chartHeight * 0.5} width={chartWidth} height={chartHeight * 0.2} fill="rgba(239, 68, 68, 0.1)"/>
+                    <rect x={padding.left} y={padding.top + chartHeight * 0.7} width={chartWidth} height={chartHeight * 0.3} fill="rgba(220, 38, 38, 0.15)"/>
+                    
+                    {/* Zone lines */}
+                    <line x1={padding.left} y1={yScale(70)} x2={width - padding.right} y2={yScale(70)} stroke="#10b981" strokeWidth="1" strokeDasharray="5,5"/>
+                    <line x1={padding.left} y1={yScale(50)} x2={width - padding.right} y2={yScale(50)} stroke="#f59e0b" strokeWidth="1" strokeDasharray="5,5"/>
+                    <line x1={padding.left} y1={yScale(30)} x2={width - padding.right} y2={yScale(30)} stroke="#ef4444" strokeWidth="1" strokeDasharray="5,5"/>
+                    
+                    {/* Grid lines */}
+                    {[1, 2, 3, 4, 5].map(function(x) {
+                        return <line key={x} x1={xScale(x)} y1={padding.top} x2={xScale(x)} y2={height - padding.bottom} stroke="#2d3a52" strokeWidth="1"/>;
+                    })}
+                    
+                    {/* Area fill */}
+                    <path d={areaPath} fill="rgba(6, 182, 212, 0.2)"/>
+                    
+                    {/* Line */}
+                    <path d={linePath} fill="none" stroke="#06b6d4" strokeWidth="2"/>
+                    
+                    {/* Current marker */}
+                    <line x1={currentX} y1={padding.top} x2={currentX} y2={height - padding.bottom} stroke="#f59e0b" strokeWidth="2"/>
+                    <circle cx={currentX} cy={yScale(props.currentResilience)} r="6" fill="#f59e0b"/>
+                    
+                    {/* Axes */}
+                    <line x1={padding.left} y1={height - padding.bottom} x2={width - padding.right} y2={height - padding.bottom} stroke="#64748b" strokeWidth="1"/>
+                    <line x1={padding.left} y1={padding.top} x2={padding.left} y2={height - padding.bottom} stroke="#64748b" strokeWidth="1"/>
+                    
+                    {/* X axis labels */}
+                    {[1, 2, 3, 4, 5].map(function(x) {
+                        return <text key={x} x={xScale(x)} y={height - 15} textAnchor="middle" fill="#94a3b8" fontSize="11">{x + "x"}</text>;
+                    })}
+                    
+                    {/* Y axis labels */}
+                    {[0, 25, 50, 75, 100].map(function(y) {
+                        return <text key={y} x={padding.left - 10} y={yScale(y) + 4} textAnchor="end" fill="#94a3b8" fontSize="11">{y}</text>;
+                    })}
+                    
+                    {/* Zone labels */}
+                    <text x={width - padding.right - 10} y={yScale(85)} textAnchor="end" fill="#10b981" fontSize="10">Safe</text>
+                    <text x={width - padding.right - 10} y={yScale(60)} textAnchor="end" fill="#f59e0b" fontSize="10">Caution</text>
+                    <text x={width - padding.right - 10} y={yScale(40)} textAnchor="end" fill="#ef4444" fontSize="10">Stressed</text>
+                    <text x={width - padding.right - 10} y={yScale(15)} textAnchor="end" fill="#dc2626" fontSize="10">Break</text>
+                </svg>
+            );
+        }
+
+        // ==================== MAIN APP ====================
+        function App() {
+            const [variables, setVariables] = useState(SCENARIOS.base);
+            const [activeTab, setActiveTab] = useState("overview");
+            const [currentScenario, setCurrentScenario] = useState("base");
+            
+            const metrics = useMemo(function() { return calculateMetrics(variables); }, [variables]);
+            const pushCurveData = useMemo(function() { return generatePushCurve(variables); }, [variables]);
+            
+            const updateVariable = useCallback(function(key, value) {
+                setVariables(function(prev) { 
+                    const updated = Object.assign({}, prev);
+                    updated[key] = value;
+                    return updated;
+                });
+                setCurrentScenario("custom");
+            }, []);
+            
+            const loadScenario = useCallback(function(scenarioKey) {
+                setVariables(SCENARIOS[scenarioKey]);
+                setCurrentScenario(scenarioKey);
+            }, []);
+            
+            const radarData = [
+                { dimension: "People", value: metrics.peopleScore },
+                { dimension: "Materials", value: metrics.materialScore },
+                { dimension: "Quality", value: metrics.qualityScore },
+                { dimension: "Equipment", value: metrics.equipmentScore },
+                { dimension: "IT/OT", value: metrics.itotScore },
+                { dimension: "Utility", value: variables.utilityStability },
+                { dimension: "Planning", value: variables.changeControlMaturity },
+                { dimension: "Recovery", value: Math.round(100 - metrics.recoveryTime * 10) }
+            ];
+            
+            const continuityData = [
+                { name: "Demand", score: Math.round(70 + variables.demandGrowth * 4), risk: "Growth pressure" },
+                { name: "Design", score: variables.designAccuracy, risk: "Change control gaps" },
+                { name: "Materials", score: variables.materialReadiness, risk: "Supplier dependency" },
+                { name: "Capacity", score: Math.round((variables.machineAvailability + variables.workforceAvailability) / 2), risk: "Backlog buildup" },
+                { name: "Quality", score: variables.qualityStability, risk: "Training gaps" },
+                { name: "Shipment", score: Math.round(variables.erpNetworkAvailability * 0.9), risk: "IT dependency" }
+            ];
+            
+            const executiveSummary = useMemo(function() {
+                const growth = variables.demandGrowth;
+                
+                if (growth >= 5) {
+                    if (metrics.operationalResilience < 40) {
+                        return "CRITICAL: The current operational configuration cannot sustain 5x growth without fundamental structural reinforcement. Immediate intervention required in workforce training, supplier diversification, and maintenance backlog reduction. Failure risk is unacceptably high.";
+                    }
+                    return "Current trajectory toward 5x growth presents extreme operational risk. Significant investments in capacity, training, and supply chain resilience are prerequisites before this growth level becomes viable.";
+                }
+                
+                if (growth >= 2) {
+                    if (metrics.operationalResilience < 55) {
+                        return "WARNING: 2x growth scenario shows elevated vulnerability. Key pressure points include trained workforce coverage and supplier concentration. Recommend staged growth approach with parallel capability building.";
+                    }
+                    return "Moderate growth (2x) appears achievable with current infrastructure, provided targeted improvements in backup coverage and material readiness are implemented within the next quarter.";
+                }
+                
+                return "Current operating conditions suggest the system remains " + metrics.executivePosture.toLowerCase() + ". The configuration can absorb moderate expansion, but growth scenarios require tighter controls in workforce readiness, material availability, and utility resilience.";
+            }, [variables.demandGrowth, metrics]);
+            
+            const triggeredStates = TRIGGERS.map(function(trigger) {
+                const val = variables[trigger.variable];
+                let isTriggered;
+                if (trigger.variable === "overtimeIntensity") {
+                    isTriggered = val === "high";
+                } else if (trigger.inverse) {
+                    isTriggered = val > trigger.threshold;
+                } else {
+                    isTriggered = val < trigger.threshold;
+                }
+                return { trigger: trigger, isTriggered: isTriggered };
+            });
+            
+            const currentDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            
+            const scenarioButtons = Object.keys(SCENARIOS).map(function(key) {
+                const isActive = currentScenario === key;
+                const btnClass = isActive 
+                    ? "bg-cyan-600 text-white" 
+                    : "bg-[#1a2234] text-slate-400 hover:bg-[#243044] hover:text-white";
+                return (
+                    <button
+                        key={key}
+                        onClick={function() { loadScenario(key); }}
+                        className={"w-full text-left px-3 py-2 rounded-lg text-xs transition-all " + btnClass}
+                    >
+                        {SCENARIOS[key].name}
+                    </button>
+                );
+            });
+            
+            const tabs = ["overview", "risks", "conditions", "blackswan"].map(function(tab) {
+                const isActive = activeTab === tab;
+                const btnClass = isActive
+                    ? "bg-cyan-600 text-white"
+                    : "text-slate-400 hover:text-white hover:bg-[#243044]";
+                return (
+                    <button
+                        key={tab}
+                        onClick={function() { setActiveTab(tab); }}
+                        className={"px-4 py-2 text-xs font-medium rounded-md transition-all " + btnClass}
+                    >
+                        {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                    </button>
+                );
+            });
+
+            // Overview Tab Content
+            const overviewContent = (
+                <div className="space-y-6">
+                    {/* KPIs Row 1 */}
+                    <div className="grid grid-cols-4 gap-4">
+                        <KPICard
+                            title="Operational Resilience"
+                            value={metrics.operationalResilience}
+                            unit="/100"
+                            status={metrics.operationalResilience >= 70 ? "Resilient" : metrics.operationalResilience >= 50 ? "Manageable" : "Fragile"}
+                            subtitle="System health index"
+                        />
+                        <KPICard
+                            title="Tensioned State Prob."
+                            value={metrics.tensionedProb}
+                            unit="%"
+                            status={metrics.tensionedProb <= 40 ? "Low" : metrics.tensionedProb <= 60 ? "Medium" : "High"}
+                            subtitle="Elevated stress likelihood"
+                        />
+                        <KPICard
+                            title="Degraded State Prob."
+                            value={metrics.degradedProb}
+                            unit="%"
+                            status={metrics.degradedProb <= 20 ? "Low" : metrics.degradedProb <= 35 ? "Medium" : "High"}
+                            subtitle="Performance loss risk"
+                        />
+                        <KPICard
+                            title="Interruption Prob."
+                            value={metrics.interruptedProb}
+                            unit="%"
+                            status={metrics.interruptedProb <= 10 ? "Low" : metrics.interruptedProb <= 20 ? "Medium" : "Critical"}
+                            subtitle="Operational stop risk"
+                        />
+                    </div>
+                    
+                    {/* KPIs Row 2 */}
+                    <div className="grid grid-cols-4 gap-4">
+                        <KPICard
+                            title="Recovery Time"
+                            value={metrics.recoveryTime}
+                            unit=" days"
+                            status={metrics.recoveryTime <= 3 ? "Low" : metrics.recoveryTime <= 5 ? "Medium" : "High"}
+                            subtitle="Est. restoration window"
+                        />
+                        <KPICard
+                            title="Growth Readiness"
+                            value={metrics.growthReadiness}
+                            unit="/100"
+                            status={metrics.growthReadiness >= 60 ? "Resilient" : metrics.growthReadiness >= 40 ? "Manageable" : "Fragile"}
+                            subtitle="Expansion capability"
+                        />
+                        <KPICard
+                            title="Black Swan Exposure"
+                            value={metrics.blackSwanExposure}
+                            unit=""
+                            status={metrics.blackSwanExposure}
+                            subtitle="Rare event vulnerability"
+                        />
+                        <KPICard
+                            title="Executive Posture"
+                            value={metrics.executivePosture}
+                            unit=""
+                            status={metrics.executivePosture}
+                            subtitle="Overall risk stance"
+                        />
+                    </div>
+                    
+                    {/* Executive Summary */}
+                    <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in">
+                        <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-3">Executive Summary</h3>
+                        <p className="text-sm text-slate-400 leading-relaxed">{executiveSummary}</p>
+                    </div>
+                    
+                    {/* Charts Row */}
+                    <div className="grid grid-cols-2 gap-6">
+                        {/* Radar Chart */}
+                        <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in">
+                            <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">Resilience Radar</h3>
+                            <div className="flex justify-center">
+                                <RadarChart data={radarData} />
+                            </div>
+                        </div>
+                        
+                        {/* State Distribution */}
+                        <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in">
+                            <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">Markov State Distribution</h3>
+                            <div className="space-y-2 pt-2">
+                                <StateBar label="Normal" prob={metrics.normalProb} color="#10b981" />
+                                <StateBar label="Tensioned" prob={metrics.tensionedProb} color="#f59e0b" />
+                                <StateBar label="Degraded" prob={metrics.degradedProb} color="#ef4444" />
+                                <StateBar label="Interrupted" prob={metrics.interruptedProb} color="#dc2626" />
+                                <StateBar label="Recovering" prob={metrics.recoveringProb} color="#6366f1" />
+                            </div>
+                            <div className="mt-4 text-xs text-slate-500">
+                                Expected time in normal state: <span className="text-emerald-400 font-medium">{metrics.normalProb}%</span> of operational hours
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {/* Continuity Chain */}
+                    <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in">
+                        <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">Continuity Chain</h3>
+                        <div className="flex gap-2">
+                            {continuityData.map(function(node, i) {
+                                return <ContinuityNode key={node.name} name={node.name} score={node.score} risk={node.risk} index={i} />;
+                            })}
+                        </div>
+                    </div>
+                    
+                    {/* Push Curve */}
+                    <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in">
+                        <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">How Far Can We Push Before Breaking?</h3>
+                        <PushChart data={pushCurveData} currentGrowth={variables.demandGrowth} currentResilience={metrics.operationalResilience} />
+                        <div className="flex justify-center gap-6 mt-4 text-xs">
+                            <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
+                                <span className="text-slate-400">Safe Zone (70+)</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-amber-500"></div>
+                                <span className="text-slate-400">Caution (50-70)</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                                <span className="text-slate-400">Stressed (30-50)</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-red-700"></div>
+                                <span className="text-slate-400">Break Zone</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {/* Early Warning Triggers */}
+                    <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in">
+                        <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">Early Warning Triggers</h3>
+                        <div className="grid grid-cols-2 gap-2">
+                            {triggeredStates.map(function(item) {
+                                return <TriggerRow key={item.trigger.name} trigger={item.trigger} isTriggered={item.isTriggered} />;
+                            })}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // Risks Tab Content
+            const risksContent = (
+                <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in overflow-x-auto">
+                    <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">Priority Open Risks</h3>
+                    <table className="w-full text-xs">
+                        <thead>
+                            <tr className="border-b border-[#2d3a52]">
+                                <th className="text-left py-3 px-2 text-slate-500 font-medium">Level</th>
+                                <th className="text-left py-3 px-2 text-slate-500 font-medium">Risk Description</th>
+                                <th className="text-left py-3 px-2 text-slate-500 font-medium">Severity</th>
+                                <th className="text-left py-3 px-2 text-slate-500 font-medium">Urgency</th>
+                                <th className="text-left py-3 px-2 text-slate-500 font-medium">Exposure 2x</th>
+                                <th className="text-left py-3 px-2 text-slate-500 font-medium">Exposure 5x</th>
+                                <th className="text-left py-3 px-2 text-slate-500 font-medium">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {RISKS_DATA.map(function(risk) {
+                                const levelClass = risk.level === "Strategic" ? "bg-red-950/50 text-red-400" :
+                                                  risk.level === "Managerial" ? "bg-amber-950/50 text-amber-400" :
+                                                  "bg-slate-700 text-slate-300";
+                                const severityClass = risk.severity === "Critical" ? "text-red-400" :
+                                                     risk.severity === "High" ? "text-amber-400" : "text-slate-400";
+                                return (
+                                    <tr key={risk.id} className="border-b border-[#1e293b] hover:bg-[#1e293b] transition-colors">
+                                        <td className="py-3 px-2">
+                                            <span className={"px-2 py-0.5 rounded text-xs " + levelClass}>{risk.level}</span>
+                                        </td>
+                                        <td className="py-3 px-2 text-slate-300">{risk.name}</td>
+                                        <td className="py-3 px-2">
+                                            <span className={severityClass}>{risk.severity}</span>
+                                        </td>
+                                        <td className="py-3 px-2 text-slate-400">{risk.urgency}</td>
+                                        <td className="py-3 px-2">
+                                            <div className="flex items-center gap-1">
+                                                <StatusDot status={risk.exposure2x} size="sm" />
+                                                <span className="text-slate-400">{risk.exposure2x}</span>
+                                            </div>
+                                        </td>
+                                        <td className="py-3 px-2">
+                                            <div className="flex items-center gap-1">
+                                                <StatusDot status={risk.exposure5x} size="sm" />
+                                                <span className="text-slate-400">{risk.exposure5x}</span>
+                                            </div>
+                                        </td>
+                                        <td className="py-3 px-2 text-slate-500 max-w-xs">{risk.action}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            );
+
+            // Conditions Tab Content
+            const conditionsContent = (
+                <div className="space-y-6">
+                    <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in overflow-x-auto">
+                        <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">Growth Prerequisites: Current vs Required</h3>
+                        <table className="w-full text-xs">
+                            <thead>
+                                <tr className="border-b border-[#2d3a52]">
+                                    <th className="text-left py-3 px-3 text-slate-500 font-medium">Condition</th>
+                                    <th className="text-center py-3 px-3 text-slate-500 font-medium">Current</th>
+                                    <th className="text-center py-3 px-3 text-slate-500 font-medium">Required 2x</th>
+                                    <th className="text-center py-3 px-3 text-slate-500 font-medium">Required 5x</th>
+                                    <th className="text-center py-3 px-3 text-slate-500 font-medium">Gap 2x</th>
+                                    <th className="text-center py-3 px-3 text-slate-500 font-medium">Gap 5x</th>
+                                    <th className="text-center py-3 px-3 text-slate-500 font-medium">2x Status</th>
+                                    <th className="text-center py-3 px-3 text-slate-500 font-medium">5x Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {CONDITIONS_DATA.map(function(row, i) {
+                                    const gap2x = row.inverse ? row.current - row.required2x : row.required2x - row.current;
+                                    const gap5x = row.inverse ? row.current - row.required5x : row.required5x - row.current;
+                                    const gap2xClass = gap2x > 0 ? "text-red-400" : "text-emerald-400";
+                                    const gap5xClass = gap5x > 0 ? "text-red-400" : "text-emerald-400";
+                                    const status2xClass = gap2x <= 0 ? "bg-emerald-950/50 text-emerald-400" : "bg-red-950/50 text-red-400";
+                                    const status5xClass = gap5x <= 0 ? "bg-emerald-950/50 text-emerald-400" : "bg-red-950/50 text-red-400";
+                                    return (
+                                        <tr key={i} className="border-b border-[#1e293b] hover:bg-[#1e293b] transition-colors">
+                                            <td className="py-3 px-3 text-slate-300">{row.condition}</td>
+                                            <td className="py-3 px-3 text-center font-medium text-cyan-400">{row.current}{row.unit}</td>
+                                            <td className="py-3 px-3 text-center text-amber-400">{row.required2x}{row.unit}</td>
+                                            <td className="py-3 px-3 text-center text-red-400">{row.required5x}{row.unit}</td>
+                                            <td className={"py-3 px-3 text-center font-medium " + gap2xClass}>
+                                                {gap2x > 0 ? "+" : ""}{gap2x}{row.unit}
+                                            </td>
+                                            <td className={"py-3 px-3 text-center font-medium " + gap5xClass}>
+                                                {gap5x > 0 ? "+" : ""}{gap5x}{row.unit}
+                                            </td>
+                                            <td className="py-3 px-3 text-center">
+                                                <span className={"px-2 py-1 rounded text-xs " + status2xClass}>
+                                                    {gap2x <= 0 ? "Ready" : "Gap"}
+                                                </span>
+                                            </td>
+                                            <td className="py-3 px-3 text-center">
+                                                <span className={"px-2 py-1 rounded text-xs " + status5xClass}>
+                                                    {gap5x <= 0 ? "Ready" : "Gap"}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="p-4 bg-amber-950/20 rounded-lg border border-amber-900/30">
+                            <div className="text-amber-400 font-semibold mb-2 text-sm">2x Growth Assessment</div>
+                            <p className="text-slate-400 text-xs">Achievable with targeted investments in workforce training, supplier diversification, and maintenance backlog reduction within 6-9 months.</p>
+                        </div>
+                        <div className="p-4 bg-red-950/20 rounded-lg border border-red-900/30">
+                            <div className="text-red-400 font-semibold mb-2 text-sm">5x Growth Assessment</div>
+                            <p className="text-slate-400 text-xs">Requires fundamental structural redesign of operations. Timeline: 18-24 months minimum with comprehensive investments.</p>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // Black Swan Tab Content
+            const blackSwanContent = (
+                <div className="space-y-6">
+                    <div className="bg-[#1a2234] rounded-xl p-5 border border-[#2d3a52] animate-in">
+                        <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">Black Swan Hunter: Rare but Plausible Scenarios</h3>
+                        <div className="grid grid-cols-2 gap-4">
+                            {BLACK_SWANS.map(function(scenario, i) {
+                                return <BlackSwanCard key={i} scenario={scenario} growth={variables.demandGrowth} />;
+                            })}
+                        </div>
+                    </div>
+                    
+                    <div className="p-5 bg-red-950/20 rounded-xl border border-red-900/30 animate-in">
+                        <h3 className="text-sm font-semibold text-red-400 uppercase tracking-wider mb-3">Critical Insight</h3>
+                        <p className="text-sm text-slate-400">
+                            Black swan events are low-probability but high-impact combinations that can cascade rapidly under growth pressure. 
+                            Current configuration shows <span className="text-amber-400 font-medium">{metrics.blackSwanExposure}</span> exposure to such scenarios. 
+                            Under 5x growth, multiple low-probability events can become near-simultaneous, overwhelming standard recovery mechanisms.
+                        </p>
+                    </div>
+                </div>
+            );
+
+            let tabContent;
+            if (activeTab === "overview") tabContent = overviewContent;
+            else if (activeTab === "risks") tabContent = risksContent;
+            else if (activeTab === "conditions") tabContent = conditionsContent;
+            else tabContent = blackSwanContent;
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-[#0a0f1a] via-[#0f172a] to-[#0a0f1a]">
+                    {/* Header */}
+                    <header className="border-b border-[#2d3a52] bg-[#0a0f1a]/90 backdrop-blur-sm sticky top-0 z-50">
+                        <div className="px-6 py-4">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h1 className="text-xl font-bold text-white display-font tracking-tight">
+                                        Watlow Resilience Dashboard
+                                    </h1>
+                                    <p className="text-sm text-slate-400">MexFer Demo – Semiconductor Manufacturing Unit</p>
+                                </div>
+                                <div className="text-right">
+                                    <div className="text-xs text-slate-500">Simulation Date</div>
+                                    <div className="text-sm text-slate-300">{currentDate}</div>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-6 mt-3 text-xs">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-slate-500">Value Streams:</span>
+                                    <span className="px-2 py-0.5 bg-cyan-950/50 text-cyan-400 rounded">Cloth</span>
+                                    <span className="px-2 py-0.5 bg-blue-950/50 text-blue-400 rounded">Line Heating</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-slate-500">Scenario:</span>
+                                    <span className={"px-2 py-0.5 rounded font-medium " + (
+                                        currentScenario === "base" ? "bg-slate-700 text-slate-300" :
+                                        currentScenario === "forced5x" || currentScenario === "blackSwan" ? "bg-red-950 text-red-400" :
+                                        "bg-amber-950 text-amber-400"
+                                    )}>
+                                        {SCENARIOS[currentScenario] ? SCENARIOS[currentScenario].name : "Custom"}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+                    
+                    <div className="flex">
+                        {/* Sidebar */}
+                        <aside className="w-72 border-r border-[#2d3a52] bg-[#0f172a] h-[calc(100vh-100px)] sticky top-[100px] overflow-y-auto">
+                            <div className="p-4">
+                                {/* Quick Scenarios */}
+                                <div className="mb-6">
+                                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Quick Scenarios</h3>
+                                    <div className="space-y-2">{scenarioButtons}</div>
+                                </div>
+                                
+                                {/* Growth & Demand */}
+                                <div className="mb-6">
+                                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Growth & Demand</h3>
+                                    <SliderControl label="Demand Growth Multiplier" value={variables.demandGrowth} min={1} max={5} step={0.1} unit="x" onChange={function(v) { updateVariable("demandGrowth", v); }} />
+                                    <SelectControl label="Demand Volatility" value={variables.demandVolatility} options={["low", "medium", "high"]} onChange={function(v) { updateVariable("demandVolatility", v); }} />
+                                    <SelectControl label="Product Mix Complexity" value={variables.productMixComplexity} options={["low", "medium", "high"]} onChange={function(v) { updateVariable("productMixComplexity", v); }} />
+                                </div>
+                                
+                                {/* Workforce */}
+                                <div className="mb-6">
+                                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Workforce</h3>
+                                    <SliderControl label="Workforce Availability" value={variables.workforceAvailability} min={50} max={100} step={1} unit="%" onChange={function(v) { updateVariable("workforceAvailability", v); }} />
+                                    <SliderControl label="Trained Workforce" value={variables.trainedWorkforce} min={40} max={100} step={1} unit="%" onChange={function(v) { updateVariable("trainedWorkforce", v); }} />
+                                    <SliderControl label="Cross-trained Backup" value={variables.crossTrainedBackup} min={10} max={100} step={1} unit="%" onChange={function(v) { updateVariable("crossTrainedBackup", v); }} />
+                                    <SelectControl label="Overtime Intensity" value={variables.overtimeIntensity} options={["low", "medium", "high"]} onChange={function(v) { updateVariable("overtimeIntensity", v); }} />
+                                    <SliderControl label="New Hires in Ramp-up" value={variables.newHiresRampUp} min={0} max={60} step={1} unit="" onChange={function(v) { updateVariable("newHiresRampUp", v); }} />
+                                </div>
+                                
+                                {/* Materials */}
+                                <div className="mb-6">
+                                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Materials & Supply</h3>
+                                    <SliderControl label="Material Readiness" value={variables.materialReadiness} min={40} max={100} step={1} unit="%" onChange={function(v) { updateVariable("materialReadiness", v); }} />
+                                    <SelectControl label="Supplier Concentration" value={variables.supplierConcentration} options={["low", "medium", "high"]} onChange={function(v) { updateVariable("supplierConcentration", v); }} />
+                                    <SelectControl label="Lead Time Pressure" value={variables.leadTimePressure} options={["low", "medium", "high"]} onChange={function(v) { updateVariable("leadTimePressure", v); }} />
+                                    <SliderControl label="Critical Inventory Buffer" value={variables.inventoryBuffer} min={1} max={30} step={1} unit=" days" onChange={function(v) { updateVariable("inventoryBuffer", v); }} />
+                                </div>
+                                
+                                {/* Maintenance */}
+                                <div className="mb-6">
+                                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Maintenance & Equipment</h3>
+                                    <SliderControl label="Machine Availability" value={variables.machineAvailability} min={60} max={100} step={1} unit="%" onChange={function(v) { updateVariable("machineAvailability", v); }} />
+                                    <SliderControl label="Maintenance Backlog" value={variables.maintenanceBacklog} min={0} max={300} step={5} unit=" hrs" onChange={function(v) { updateVariable("maintenanceBacklog", v); }} />
+                                    <SliderControl label="Spare Parts Readiness" value={variables.sparePartsReadiness} min={30} max={100} step={1} unit="%" onChange={function(v) { updateVariable("sparePartsReadiness", v); }} />
+                                </div>
+                                
+                                {/* IT/OT */}
+                                <div className="mb-6">
+                                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">IT / OT / Utilities</h3>
+                                    <SliderControl label="ERP/Network Availability" value={variables.erpNetworkAvailability} min={70} max={100} step={1} unit="%" onChange={function(v) { updateVariable("erpNetworkAvailability", v); }} />
+                                    <SliderControl label="Utility Stability" value={variables.utilityStability} min={70} max={100} step={1} unit="%" onChange={function(v) { updateVariable("utilityStability", v); }} />
+                                    <SliderControl label="Cyber-Physical Readiness" value={variables.cyberPhysicalReadiness} min={40} max={100} step={1} unit="%" onChange={function(v) { updateVariable("cyberPhysicalReadiness", v); }} />
+                                </div>
+                                
+                                {/* Quality */}
+                                <div className="mb-6">
+                                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Quality & Design</h3>
+                                    <SliderControl label="Quality Stability" value={variables.qualityStability} min={50} max={100} step={1} unit="%" onChange={function(v) { updateVariable("qualityStability", v); }} />
+                                    <SliderControl label="Design/Documentation" value={variables.designAccuracy} min={50} max={100} step={1} unit="%" onChange={function(v) { updateVariable("designAccuracy", v); }} />
+                                    <SliderControl label="Change Control Maturity" value={variables.changeControlMaturity} min={30} max={100} step={1} unit="%" onChange={function(v) { updateVariable("changeControlMaturity", v); }} />
+                                </div>
+                                
+                                {/* Special Events */}
+                                <div className="mb-6">
+                                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Special Events</h3>
+                                    <ToggleControl label="Single Supplier Disruption" value={variables.supplierDisruption} onChange={function(v) { updateVariable("supplierDisruption", v); }} />
+                                    <ToggleControl label="Network Outage Event" value={variables.networkOutage} onChange={function(v) { updateVariable("networkOutage", v); }} />
+                                    <ToggleControl label="Utility Microcuts" value={variables.utilityMicrocuts} onChange={function(v) { updateVariable("utilityMicrocuts", v); }} />
+                                    <ToggleControl label="Quality Escape to Customer" value={variables.qualityEscape} onChange={function(v) { updateVariable("qualityEscape", v); }} />
+                                    <ToggleControl label="Accelerated Hiring" value={variables.acceleratedHiring} onChange={function(v) { updateVariable("acceleratedHiring", v); }} />
+                                    <ToggleControl label="Customs/Logistics Disruption" value={variables.customsDisruption} onChange={function(v) { updateVariable("customsDisruption", v); }} />
+                                </div>
+                            </div>
+                        </aside>
+                        
+                        {/* Main Content */}
+                        <main className="flex-1 p-6 overflow-y-auto">
+                            <nav className="flex gap-1 mb-6 bg-[#1a2234] p-1 rounded-lg w-fit">
+                                {tabs}
+                            </nav>
+                            {tabContent}
+                        </main>
+                    </div>
+                </div>
+            );
+        }
+        
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
